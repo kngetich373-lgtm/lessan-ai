@@ -4,6 +4,7 @@ from datetime import datetime
 from threading import Lock
 from pathlib import Path
 import sys
+from memory.secure_store import read_json as read_secure_json, write_json as write_secure_json
 
 
 def get_base_dir() -> Path:
@@ -36,7 +37,7 @@ def load_memory() -> dict:
 
     with _lock:
         try:
-            data = json.loads(MEMORY_PATH.read_text(encoding="utf-8"))
+            data = read_secure_json(MEMORY_PATH, _empty_memory())
             if isinstance(data, dict):
                 base = _empty_memory()
                 for key in base:
@@ -85,10 +86,7 @@ def save_memory(memory: dict) -> None:
 
     MEMORY_PATH.parent.mkdir(parents=True, exist_ok=True)
     with _lock:
-        MEMORY_PATH.write_text(
-            json.dumps(memory, indent=2, ensure_ascii=False),
-            encoding="utf-8"
-        )
+        write_secure_json(MEMORY_PATH, memory)
 
 
 def _truncate_value(val: str) -> str:
