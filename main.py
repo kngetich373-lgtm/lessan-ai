@@ -65,11 +65,13 @@ CHUNK_SIZE          = 1024
 
 
 def _get_api_key() -> str:
-    """Return the configured Gemini API key, or "" if none is set."""
+    """Return the Gemini API key from the OS vault or legacy settings."""
     try:
-        with open(API_CONFIG_PATH, "r", encoding="utf-8") as f:
-            return json.load(f).get("gemini_api_key", "") or ""
-    except Exception:
+        from config.credential_store import load_config
+        from lessan_ui import DEFAULT_CONFIG
+        return load_config(API_CONFIG_PATH, DEFAULT_CONFIG).get("gemini_api_key", "") or ""
+    except Exception as exc:
+        print(f"[Lessan] Secure credential lookup failed: {exc}")
         return ""
 
 
