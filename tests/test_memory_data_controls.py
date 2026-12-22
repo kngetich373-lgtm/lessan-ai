@@ -71,7 +71,7 @@ def test_clear_all_memory_clears_both_stores_without_deleting_key(monkeypatch):
 
     data_controls.clear_all_memory()
 
-    assert long_term == [conversations._empty_store() | {
+    assert long_term == [{
         "identity": {}, "preferences": {}, "projects": {},
         "relationships": {}, "wishes": {}, "notes": {}
     }]
