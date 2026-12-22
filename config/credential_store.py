@@ -134,6 +134,19 @@ def load_config(path: str | Path, defaults: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
+def delete_credential(name: str) -> None:
+    """Delete one managed credential from the operating-system vault."""
+    try:
+        vault = _keyring()
+        try:
+            vault.delete_password(SERVICE_NAME, name)
+        except Exception:
+            # Deleting a missing credential is an idempotent operation.
+            pass
+    except CredentialStoreError:
+        raise
+
+
 def save_config(path: str | Path, config: dict[str, Any]) -> None:
     """Persist secrets to the OS vault and atomically write non-secret JSON."""
     target = Path(path)
