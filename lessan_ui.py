@@ -15,7 +15,11 @@ from PyQt6.QtWidgets import (
     QTextEdit, QVBoxLayout, QWidget,
 )
 from config.runtime_overrides import install_genai_overrides
-from config.credential_store import load_config as load_secure_config, save_config as save_secure_config
+from config.credential_store import (
+    load_config as load_secure_config,
+    save_config as save_secure_config,
+    delete_credential,
+)
 
 install_genai_overrides()
 
@@ -82,11 +86,22 @@ class SettingsDialog(QDialog):
         display=self.provider_name.currentText(); kind,preset=PROVIDER_PRESETS[display]; base=self.base_url.text().strip() or preset; key=self.api_key.text().strip(); self.config["providers"]=[p for p in self.config.get("providers",[]) if p.get("id")!=kind]; self.config["providers"].append({"id":kind,"name":display,"base_url":base,"api_key":key,"enabled":True});
         if kind=="gemini" and key:self.config["gemini_api_key"]=key
         if kind=="openrouter" and key:self.config["openrouter_api_key"]=key
-        save_config(self.config); self._refresh_lists()
+        try:
+            save_config(self.config)
+            self._refresh_lists()
+        except Exception as exc:
+            QMessageBox.critical(self, "Credential storage error", str(exc))
     def _remove_provider(self):
         item=self.provider_list.currentItem()
         if not item:return
-        kind=item.data(Qt.ItemDataRole.UserRole); self.config["providers"]=[p for p in self.config.get("providers",[]) if p.get("id")!=kind]; save_config(self.config); self._refresh_lists()
+        kind=item.data(Qt.ItemDataRole.UserRole)
+        try:
+            delete_credential(f"provider:{kind}")
+            self.config["providers"]=[p for p in self.config.get("providers",[]) if p.get("id")!=kind]
+            save_config(self.config)
+            self._refresh_lists()
+        except Exception as exc:
+            QMessageBox.critical(self, "Credential storage error", str(exc))
     def _select_provider(self,item):
         kind=item.data(Qt.ItemDataRole.UserRole)
         for p in self.config.get("providers",[]):
@@ -105,8 +120,25 @@ class SettingsDialog(QDialog):
         for p in self.config.get("providers",[]): item=QListWidgetItem(f"● {p.get('name',p.get('id'))} — {p.get('base_url','')}");item.setData(Qt.ItemDataRole.UserRole,p.get("id"));self.provider_list.addItem(item)
         for m in self.config.get("models",[]):self.model_list.addItem(f"{m.get('provider','?')} · {m.get('name') or m.get('id')}")
     def _save_all(self):
-        self.config["voice"]={"enabled":self.voice_enabled.isChecked(),"provider":"gemini","model":self.voice_model.text().strip() or DEFAULT_CONFIG["voice"]["model"],"voice":self.voice_name.currentText()};save_config(self.config);self.config_saved.emit(self.config);self.accept()
-    def _reset(self): self.config=json.loads(json.dumps(DEFAULT_CONFIG));save_config(self.config);self._refresh_lists();self.voice_enabled.setChecked(True);self.voice_model.setText(DEFAULT_CONFIG["voice"]["model"]);self.voice_name.setCurrentText("Kore")
+        self.config["voice"]={"enabled":self.voice_enabled.isChecked(),"provider":"gemini","model":self.voice_model.text().strip() or DEFAULT_CONFIG["voice"]["model"],"voice":self.voice_name.currentText()}
+        try:
+            save_config(self.config)
+        except Exception as exc:
+            QMessageBox.critical(self, "Credential storage error", str(exc))
+            return
+        self.config_saved.emit(self.config)
+        self.accept()
+    def _reset(self):
+        self.config=json.loads(json.dumps(DEFAULT_CONFIG))
+        try:
+            save_config(self.config)
+        except Exception as exc:
+            QMessageBox.critical(self, "Credential storage error", str(exc))
+            return
+        self._refresh_lists()
+        self.voice_enabled.setChecked(True)
+        self.voice_model.setText(DEFAULT_CONFIG["voice"]["model"])
+        self.voice_name.setCurrentText("Kore")
 
 class MainWindow(QMainWindow):
     user_input_submitted=pyqtSignal(str,str); mute_toggled=pyqtSignal(bool)
