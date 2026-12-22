@@ -150,10 +150,30 @@ def _retention_days() -> int:
 # ─────────────────────────────────────────────────────────────────────
 # Session lifecycle
 # ─────────────────────────────────────────────────────────────────────
+def _recover_interrupted_session(store: dict) -> bool:
+    """Close a prior live session left open by an unclean application exit."""
+    current = store.get("current")
+    if not isinstance(current, dict):
+        return False
+    now = datetime.now()
+    current["end_time"] = now.strftime("%H:%M")
+    current["recovered_after_crash"] = True
+    try:
+        started = datetime.strptime(
+            f"{current['date']} {current['start_time']}", "%Y-%m-%d %H:%M"
+        )
+        current["duration_min"] = max(0, int((now - started).total_seconds() // 60))
+    except (KeyError, TypeError, ValueError):
+        current["duration_min"] = None
+    store["current"] = None
+    return True
+
+
 def start_session() -> None:
     """Begin a new conversation session (called once at startup)."""
-    store   = load_conversations()
-    now     = datetime.now()
+    store = load_conversations()
+    _recover_interrupted_session(store)
+    now = datetime.now()
     session = {
         "id":          now.strftime("%Y-%m-%d-%H:%M:%S"),
         "date":        now.strftime("%Y-%m-%d"),
