@@ -96,7 +96,9 @@ class SettingsDialog(QDialog):
         if not item:return
         kind=item.data(Qt.ItemDataRole.UserRole)
         try:
-            delete_credential(f"provider:{kind}")
+            existing = next((p for p in self.config.get("providers", []) if p.get("id") == kind), {})
+            if existing.get("api_key"):
+                delete_credential(f"provider:{kind}")
             self.config["providers"]=[p for p in self.config.get("providers",[]) if p.get("id")!=kind]
             save_config(self.config)
             self._refresh_lists()
