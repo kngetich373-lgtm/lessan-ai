@@ -12,7 +12,8 @@ from datetime import datetime
 try:
     import pyautogui
     _PYAUTOGUI = True
-except ImportError:
+except Exception:
+    # Desktop automation may be unavailable in headless environments.
     _PYAUTOGUI = False
 
 _OS = platform.system()  # "Windows" | "Darwin" | "Linux"
@@ -406,6 +407,20 @@ def desktop_control(
     params = parameters or {}
     action = params.get("action", "").lower().strip()
     task   = params.get("task", "").strip()
+
+    # File moves and system appearance changes are user-visible mutations.
+    # Never let an AI request perform them without an explicit UI decision.
+    approval_required = {"organize", "clean", "wallpaper", "wallpaper_url", "task"}
+    if action in approval_required or (task and not action):
+        confirmer = getattr(player, "confirm_action", None) if player else None
+        if not callable(confirmer):
+            return f"⛔ Blocked '{action or 'task'}': explicit user approval is unavailable."
+        details = task or params.get("path") or params.get("url") or params.get("mode") or action
+        if not confirmer(
+            "Approve desktop change?",
+            f"Lessan AI wants to perform: {action or 'desktop task'}\\nDetails: {str(details)[:300]}\\n\\nAllow this change?",
+        ):
+            return f"⛔ User did not approve '{action or 'task'}'."
 
     if player:
         player.write_log(f"[desktop] {action or task[:40]}")
