@@ -15,12 +15,11 @@ The default is `0` (unlimited age retention), while the existing hard cap of
 removes finalized sessions older than that many calendar days during the next
 save. A live session is never removed by age-based pruning.
 
-For deployments that need a setting to survive restarts, set
-`LESSAN_CONVERSATION_RETENTION_DAYS` in the user's environment before starting
-Lessan AI. Calling `set_conversation_retention` changes the current process;
-it does not silently edit operating-system environment settings or application
-configuration files. Invalid and negative values are rejected rather than
-interpreted as unlimited retention.
+The desktop Settings > Memory panel saves the selected retention period in the
+application configuration and applies it immediately. The environment variable
+`LESSAN_CONVERSATION_RETENTION_DAYS` is the runtime override used by the
+memory layer. Invalid and negative values are rejected rather than interpreted
+as unlimited retention.
 
 ## Deletion and encryption keys
 
@@ -37,6 +36,6 @@ session interval, and preserves buffered turns. The next session is then
 started normally. Recovery does not call an AI provider and does not discard
 the prior transcript.
 
-These controls are currently exposed as a Python API. A user-facing settings
-panel and persistent in-app retention preference are still release work; do
-not describe them as implemented until that UI and its tests are complete.
+Deletion and retention controls are available in the desktop Settings >
+Memory panel and through the Python API. UI interaction tests and full
+cross-platform manual verification remain release gates.
