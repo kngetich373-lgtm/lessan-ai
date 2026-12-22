@@ -34,7 +34,6 @@ from actions.code_helper       import code_helper
 from actions.dev_agent         import dev_agent
 from actions.web_search        import web_search as web_search_action
 from actions.computer_control  import computer_control
-from actions.cmd_control       import cmd_control
 from actions.game_updater      import game_updater
 from actions.currency_converter import currency_converter
 from actions.reminder          import reminder, start_reminder_monitor
@@ -390,42 +389,6 @@ TOOL_DECLARATIONS = [
                 "path":        {"type": "STRING",  "description": "Save path for screenshot"},
             },
             "required": ["action"]
-        }
-    },
-    {
-        "name": "cmd_control",
-        "description": (
-            "Runs terminal / shell commands on the host system with full access. "
-            "Use for ANY command the user wants executed: launching GUI apps like "
-            "wireshark or zenmap, running CLI tools like tshark, nmap, ifconfig, "
-            "ping, apt, or any other shell command. "
-            "For GUI apps, use background=true so they launch without blocking. "
-            "For 'run wireshark and show me the packets' / 'capture packets', "
-            "this tool runs tshark and returns the captured packet lines. "
-            "For literal shell commands, pass the exact command in 'command'. "
-            "Use visible=true only when the user wants to see a terminal window."
-        ),
-        "parameters": {
-            "type": "OBJECT",
-            "properties": {
-                "task": {
-                    "type": "STRING",
-                    "description": "Natural language description of the command, e.g. 'run wireshark', 'show network interfaces', 'capture 10 packets on eth0'"
-                },
-                "command": {
-                    "type": "STRING",
-                    "description": "Exact literal shell command to run, e.g. 'tshark -i eth0 -c 10' or 'apt update'. Preferred over task when you know the exact command."
-                },
-                "visible": {
-                    "type": "BOOLEAN",
-                    "description": "If true, run in a visible terminal window. Default: false (captured output returned)."
-                },
-                "background": {
-                    "type": "BOOLEAN",
-                    "description": "If true, launch in the background without waiting (for GUI/long-running apps). Default: false."
-                }
-            },
-            "required": []
         }
     },
     {
@@ -1114,10 +1077,6 @@ class LessanLive:
 
             elif name == "computer_control":
                 r = await loop.run_in_executor(None, lambda: computer_control(parameters=args, player=self.ui))
-                result = r or "Done."
-
-            elif name == "cmd_control":
-                r = await loop.run_in_executor(None, lambda: cmd_control(parameters=args, player=self.ui))
                 result = r or "Done."
 
             elif name == "game_updater":
