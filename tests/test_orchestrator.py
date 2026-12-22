@@ -106,7 +106,7 @@ class SystemOrchestratorTests(unittest.TestCase):
 
         self.assertFalse(result.success)
         self.assertTrue(result.done)
-        self.assertIn("no AI model route is available", result.error.lower())
+        self.assertIn("no ai model route is available", result.error.lower())
         self.assertIn("orchestrator.request_failed", [e[0] for e in self.events.events])
         self.assertEqual(self.notifier.events[-1][0], "ERROR")
 
