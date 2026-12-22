@@ -4,7 +4,11 @@ from datetime import datetime
 from threading import Lock
 from pathlib import Path
 import sys
-from memory.secure_store import read_json as read_secure_json, write_json as write_secure_json
+from memory.secure_store import (
+    MemoryStorageError,
+    read_json as read_secure_json,
+    write_json as write_secure_json,
+)
 
 
 def get_base_dir() -> Path:
@@ -45,6 +49,10 @@ def load_memory() -> dict:
                         data[key] = {}
                 return data
             return _empty_memory()
+        except MemoryStorageError:
+            # Never convert an unavailable vault or corrupt ciphertext into
+            # an empty store; callers must not overwrite unrecoverable data.
+            raise
         except Exception as e:
             print(f"[Memory] ⚠️ Load error: {e}")
             return _empty_memory()
