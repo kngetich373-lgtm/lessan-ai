@@ -17,6 +17,9 @@ class FakeKeyring:
     def set_password(self, service, username, password):
         self.values[(service, username)] = password
 
+    def delete_password(self, service, username):
+        self.values.pop((service, username), None)
+
 
 DEFAULTS = {
     "gemini_api_key": "",
@@ -98,3 +101,28 @@ def test_non_secret_settings_can_be_saved_without_vault(tmp_path, monkeypatch):
 
     store.save_config(path, config)
     assert json.loads(path.read_text(encoding="utf-8"))["models"] == config["models"]
+
+
+def test_delete_credential_removes_vault_entry(monkeypatch):
+    vault = FakeKeyring()
+    vault.set_password(store.SERVICE_NAME, "provider:openai", "secret")
+    monkeypatch.setattr(store, "_keyring", lambda: vault)
+
+    store.delete_credential("provider:openai")
+
+    assert vault.get_password(store.SERVICE_NAME, "provider:openai") is None
+
+
+def test_failed_legacy_migration_preserves_original_file(tmp_path, monkeypatch):
+    path = tmp_path / "api_keys.json"
+    legacy = {**DEFAULTS, "gemini_api_key": "still-the-only-copy"}
+    path.write_text(json.dumps(legacy), encoding="utf-8")
+
+    def unavailable():
+        raise store.CredentialStoreError("vault unavailable")
+
+    monkeypatch.setattr(store, "_keyring", unavailable)
+    loaded = store.load_config(path, DEFAULTS)
+
+    assert loaded["gemini_api_key"] == "still-the-only-copy"
+    assert json.loads(path.read_text(encoding="utf-8"))["gemini_api_key"] == "still-the-only-copy"
