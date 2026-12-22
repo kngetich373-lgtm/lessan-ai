@@ -18,10 +18,9 @@ API_FILE = BASE_DIR / "config" / "api_keys.json"
 
 
 def _config() -> dict:
-    try:
-        return json.loads(API_FILE.read_text("utf-8"))
-    except Exception:
-        return {}
+    from config.credential_store import load_config
+    from lessan_ui import DEFAULT_CONFIG
+    return load_config(API_FILE, DEFAULT_CONFIG)
 
 
 def _model_record(model_id: str) -> dict | None:
