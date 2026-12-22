@@ -259,6 +259,7 @@ class CommandExecutor:
         proc: Optional[subprocess.Popen] = None
 
         try:
+            creationflags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
             proc = subprocess.Popen(
                 argv,
                 cwd=str(workdir),
@@ -267,7 +268,8 @@ class CommandExecutor:
                 stdin=subprocess.DEVNULL,
                 text=True,
                 env=full_env,
-                start_new_session=True,
+                start_new_session=(os.name != "nt"),
+                creationflags=creationflags,
             )
         except FileNotFoundError:
             result.returncode = 127
@@ -364,13 +366,27 @@ class CommandExecutor:
 
     @staticmethod
     def _kill(proc: subprocess.Popen) -> None:
-        """Kill the process group (the whole tree) using SIGKILL."""
+        """Terminate the process tree using the native mechanism per platform."""
+        if os.name == "nt":
+            try:
+                subprocess.run(
+                    ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=10,
+                    check=False,
+                )
+            except (OSError, subprocess.SubprocessError):
+                pass
+        else:
+            try:
+                os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+            except (ProcessLookupError, PermissionError, OSError):
+                pass
         try:
-            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-        except (ProcessLookupError, PermissionError, OSError):
-            pass
-        try:
-            proc.kill()
+            if proc.poll() is None:
+                proc.kill()
         except (ProcessLookupError, OSError):
             pass
 

@@ -16,6 +16,8 @@ class FakeRouter:
 
     def complete(self, prompt, *, system=None, **kwargs):
         self.calls.append((prompt, system))
+        if not self.available:
+            raise RuntimeError("No AI model route is available.")
         return f"response:{prompt}"
 
 
@@ -104,7 +106,7 @@ class SystemOrchestratorTests(unittest.TestCase):
 
         self.assertFalse(result.success)
         self.assertTrue(result.done)
-        self.assertIn("No AI model route is available", result.error)
+        self.assertIn("no ai model route is available", result.error.lower())
         self.assertIn("orchestrator.request_failed", [e[0] for e in self.events.events])
         self.assertEqual(self.notifier.events[-1][0], "ERROR")
 

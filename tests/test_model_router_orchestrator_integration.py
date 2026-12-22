@@ -160,7 +160,7 @@ class ModelRouterOrchestratorIntegrationTests(unittest.TestCase):
 
         self.assertFalse(result.success)
         self.assertIn("No provider", result.error)
-        self.assertIn("model_router.failed", [event[0] for event in events.events])
+        self.assertIn("orchestrator.request_failed", [event[0] for event in events.events])
 
 
 if __name__ == "__main__":

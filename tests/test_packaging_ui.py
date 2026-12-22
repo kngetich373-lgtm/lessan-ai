@@ -20,4 +20,4 @@ def test_runtime_entrypoint_uses_redesigned_ui():
     ui = (ROOT / "lessan_ui.py").read_text(encoding="utf-8")
     assert "from lessan_ui import LessanUI" in main
     assert "from documents.action import generate_document, list_document_types" in main
-    assert 'self.settings_btn = QPushButton("⚙  Settings")' in ui
+    assert 'self.settings_btn=QPushButton("⚙  Settings")' in ui

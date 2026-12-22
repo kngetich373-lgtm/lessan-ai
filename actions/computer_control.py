@@ -14,7 +14,9 @@ try:
     pyautogui.FAILSAFE = True
     pyautogui.PAUSE    = 0.05
     _PYAUTOGUI = True
-except ImportError:
+except Exception:
+    # Desktop automation is optional and may be unavailable in headless CI,
+    # remote sessions, or systems without a display server.
     _PYAUTOGUI = False
 
 try:
@@ -373,6 +375,22 @@ def computer_control(
 
     if not action:
         return "No action specified for computer_control."
+
+    # These actions can submit forms, alter accounts, send messages, or otherwise
+    # change external state. AI-originated requests must be approved by the user
+    # through the application's UI; a model-supplied flag is never trusted.
+    approval_required = {
+        "type", "smart_type", "click", "left_click", "double_click",
+        "right_click", "hotkey", "press", "paste", "screen_click",
+        "clear_field", "drag",
+    }
+    if action in approval_required:
+        confirmer = getattr(player, "confirm_action", None) if player else None
+        if not callable(confirmer):
+            return f"⛔ Blocked '{action}': explicit user approval is unavailable."
+        summary = str(params.get("text") or params.get("keys") or params.get("key") or params.get("description") or action)
+        if not confirmer("Approve computer action?", f"Lessan AI wants to perform: {action}\\nDetails: {summary[:300]}\\n\\nAllow this action?"):
+            return f"⛔ User did not approve '{action}'."
 
     if player:
         player.write_log(f"[Computer] {action}")

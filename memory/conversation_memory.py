@@ -16,6 +16,11 @@ import time
 from datetime import datetime, date, timedelta
 from pathlib import Path
 from threading import Lock
+from memory.secure_store import (
+    MemoryStorageError,
+    read_json as read_secure_json,
+    write_json as write_secure_json,
+)
 
 
 def get_base_dir() -> Path:
@@ -55,7 +60,7 @@ def load_conversations() -> dict:
 
     with _lock:
         try:
-            data = json.loads(CONVERSATIONS_PATH.read_text(encoding="utf-8"))
+            data = read_secure_json(CONVERSATIONS_PATH, _empty_store())
             if isinstance(data, dict) and "sessions" in data:
                 if not isinstance(data.get("sessions"), list):
                     data["sessions"] = []
@@ -78,6 +83,9 @@ def load_conversations() -> dict:
                         data["sessions"] = sessions
                 return data
             return _empty_store()
+        except MemoryStorageError:
+            # Preserve encrypted data when the vault is locked or data is corrupt.
+            raise
         except Exception as e:
             print(f"[ConvMemory] ⚠️ Load error: {e}")
             return _empty_store()
@@ -87,47 +95,85 @@ def _save(store: dict) -> None:
     store = _prune(store)
     CONVERSATIONS_DIR.mkdir(parents=True, exist_ok=True)
     with _lock:
-        CONVERSATIONS_PATH.write_text(
-            json.dumps(store, indent=2, ensure_ascii=False),
-            encoding="utf-8"
-        )
+        write_secure_json(CONVERSATIONS_PATH, store)
 
 
 def _prune(store: dict) -> dict:
-    """Drop old sessions beyond the cap and trim nested fields."""
+    """Apply configured age retention, then enforce the hard session cap."""
     sessions = store.get("sessions", [])
-    live_id  = (store.get("current") or {}).get("id")
+    live_id = (store.get("current") or {}).get("id")
+    retention_days = _retention_days()
 
     # Trim keys/values that are too big (belt + braces).
-    for s in sessions:
-        s["summary"]    = (s.get("summary") or "")[:MAX_SUMMARY_CHARS]
-        s["key_points"] = (s.get("key_points") or [])[:10]
-        s["topics"]     = (s.get("topics") or [])[:12]
+    for session in sessions:
+        session["summary"] = (session.get("summary") or "")[:MAX_SUMMARY_CHARS]
+        session["key_points"] = (session.get("key_points") or [])[:10]
+        session["topics"] = (session.get("topics") or [])[:12]
+
+    if retention_days:
+        cutoff = (date.today() - timedelta(days=retention_days)).isoformat()
+        sessions = [
+            session for session in sessions
+            if session.get("id") == live_id or (session.get("date") or "") >= cutoff
+        ]
 
     # Keep the most recent MAX_SESSIONS (never drop the live session).
     if len(sessions) > MAX_SESSIONS:
         sessions.sort(
-            key=lambda s: s.get("start_time") or s.get("date") or "",
+            key=lambda session: (session.get("date") or "", session.get("start_time") or ""),
             reverse=True,
         )
         keep = []
-        for s in sessions:
-            if len(keep) >= MAX_SESSIONS and s.get("id") != live_id:
+        for session in sessions:
+            if len(keep) >= MAX_SESSIONS and session.get("id") != live_id:
                 continue
-            keep.append(s)
+            keep.append(session)
         sessions = keep
 
     store["sessions"] = sessions
     return store
 
 
+def _retention_days() -> int:
+    """Return the configured conversation retention in days; zero means unlimited."""
+    import os
+    raw = os.environ.get("LESSAN_CONVERSATION_RETENTION_DAYS", "0").strip()
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise ValueError("LESSAN_CONVERSATION_RETENTION_DAYS must be a non-negative integer") from exc
+    if value < 0:
+        raise ValueError("Conversation retention days cannot be negative")
+    return value
+
+
 # ─────────────────────────────────────────────────────────────────────
 # Session lifecycle
 # ─────────────────────────────────────────────────────────────────────
+def _recover_interrupted_session(store: dict) -> bool:
+    """Close a prior live session left open by an unclean application exit."""
+    current = store.get("current")
+    if not isinstance(current, dict):
+        return False
+    now = datetime.now()
+    current["end_time"] = now.strftime("%H:%M")
+    current["recovered_after_crash"] = True
+    try:
+        started = datetime.strptime(
+            f"{current['date']} {current['start_time']}", "%Y-%m-%d %H:%M"
+        )
+        current["duration_min"] = max(0, int((now - started).total_seconds() // 60))
+    except (KeyError, TypeError, ValueError):
+        current["duration_min"] = None
+    store["current"] = None
+    return True
+
+
 def start_session() -> None:
     """Begin a new conversation session (called once at startup)."""
-    store   = load_conversations()
-    now     = datetime.now()
+    store = load_conversations()
+    _recover_interrupted_session(store)
+    now = datetime.now()
     session = {
         "id":          now.strftime("%Y-%m-%d-%H:%M:%S"),
         "date":        now.strftime("%Y-%m-%d"),

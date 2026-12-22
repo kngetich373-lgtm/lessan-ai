@@ -146,8 +146,6 @@ class SystemOrchestrator:
         return str(response)
 
     def _run_direct(self, request, workspace, agent):
-        if not self._model_router.is_available():
-            raise RuntimeError("No AI model route is available.")
         memory_block = self._memory_store.format_for_prompt(self._memory_store.load())
         system = f"Active workspace: {workspace}."
         if agent:
