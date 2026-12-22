@@ -37,11 +37,11 @@ A checkbox is marked complete only when the implementation, tests, review, and d
 | 15 | Tool and plugin framework | Not started | Schemas, validation, permission checks, lifecycle and error handling standardized. |
 | 16 | Cross-platform desktop automation | Not started | Windows and Linux adapters tested; dangerous actions require approval. |
 | 17 | Browser and research automation | Not started | Safe browsing, downloads, navigation and external-content handling tested. |
-| 18 | Persistent memory and data controls | Not started | Versioned storage, export, deletion, backup, recovery and privacy controls. |
+| 18 | Persistent memory and data controls | In progress | OS-vault encryption, memory deletion/retention APIs and desktop Settings controls added; export, backup/restore, key rotation, UI tests and full recovery verification remain. |
 | 19 | Voice experience | Not started | Device selection, interruption, errors and cross-platform audio tested. |
 | 20 | Vision and multimodal processing | Not started | Supported image/document inputs, provider selection and failure handling tested. |
 | 21 | Professional desktop UI | Not started | Main workflows, settings, accessibility and error states verified. |
-| 22 | Lifecycle and performance | Not started | Responsive UI, background work, cancellation, shutdown and crash recovery tested. |
+| 22 | Lifecycle and performance | In progress | Interrupted-session recovery added; startup, shutdown, crash-injection and UI responsiveness tests remain. |
 | 23 | Automated quality and security testing | Not started | Required Linux/Windows CI, regression, security and packaging checks pass. |
 | 24 | Windows installer and upgrade path | Not started | Clean install, first run, upgrade, repair and uninstall verified. |
 | 25 | Production release and maintenance | Not started | Versioned release, provenance, diagnostics, docs and vulnerability process ready. |
