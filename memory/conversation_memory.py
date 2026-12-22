@@ -99,31 +99,52 @@ def _save(store: dict) -> None:
 
 
 def _prune(store: dict) -> dict:
-    """Drop old sessions beyond the cap and trim nested fields."""
+    """Apply configured age retention, then enforce the hard session cap."""
     sessions = store.get("sessions", [])
-    live_id  = (store.get("current") or {}).get("id")
+    live_id = (store.get("current") or {}).get("id")
+    retention_days = _retention_days()
 
     # Trim keys/values that are too big (belt + braces).
-    for s in sessions:
-        s["summary"]    = (s.get("summary") or "")[:MAX_SUMMARY_CHARS]
-        s["key_points"] = (s.get("key_points") or [])[:10]
-        s["topics"]     = (s.get("topics") or [])[:12]
+    for session in sessions:
+        session["summary"] = (session.get("summary") or "")[:MAX_SUMMARY_CHARS]
+        session["key_points"] = (session.get("key_points") or [])[:10]
+        session["topics"] = (session.get("topics") or [])[:12]
+
+    if retention_days:
+        cutoff = (date.today() - timedelta(days=retention_days)).isoformat()
+        sessions = [
+            session for session in sessions
+            if session.get("id") == live_id or (session.get("date") or "") >= cutoff
+        ]
 
     # Keep the most recent MAX_SESSIONS (never drop the live session).
     if len(sessions) > MAX_SESSIONS:
         sessions.sort(
-            key=lambda s: s.get("start_time") or s.get("date") or "",
+            key=lambda session: (session.get("date") or "", session.get("start_time") or ""),
             reverse=True,
         )
         keep = []
-        for s in sessions:
-            if len(keep) >= MAX_SESSIONS and s.get("id") != live_id:
+        for session in sessions:
+            if len(keep) >= MAX_SESSIONS and session.get("id") != live_id:
                 continue
-            keep.append(s)
+            keep.append(session)
         sessions = keep
 
     store["sessions"] = sessions
     return store
+
+
+def _retention_days() -> int:
+    """Return the configured conversation retention in days; zero means unlimited."""
+    import os
+    raw = os.environ.get("LESSAN_CONVERSATION_RETENTION_DAYS", "0").strip()
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise ValueError("LESSAN_CONVERSATION_RETENTION_DAYS must be a non-negative integer") from exc
+    if value < 0:
+        raise ValueError("Conversation retention days cannot be negative")
+    return value
 
 
 # ─────────────────────────────────────────────────────────────────────
