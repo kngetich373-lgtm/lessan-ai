@@ -76,3 +76,23 @@ def test_clear_all_memory_clears_both_stores_without_deleting_key(monkeypatch):
         "relationships": {}, "wishes": {}, "notes": {}
     }]
     assert history == [{"sessions": [], "current": None}]
+
+
+def test_startup_recovers_old_session_before_creating_new_one(monkeypatch):
+    previous = {
+        "id": "prior", "date": "2020-01-01", "start_time": "10:00",
+        "end_time": None, "turns": 2,
+        "turns_detail": [{"user": "preserve me", "lessan": "reply"}],
+    }
+    store = {"sessions": [previous], "current": previous}
+    writes = []
+    monkeypatch.setattr(conversations, "load_conversations", lambda: store)
+    monkeypatch.setattr(conversations, "_save", lambda value: writes.append(value))
+    conversations.start_session()
+
+    assert previous["recovered_after_crash"] is True
+    assert previous["end_time"] is not None
+    assert previous["turns_detail"][0]["user"] == "preserve me"
+    assert store["current"] is not previous
+    assert len(store["sessions"]) == 2
+    assert writes and writes[-1]["current"] is store["current"]
