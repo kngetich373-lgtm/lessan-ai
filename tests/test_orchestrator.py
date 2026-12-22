@@ -16,6 +16,8 @@ class FakeRouter:
 
     def complete(self, prompt, *, system=None, **kwargs):
         self.calls.append((prompt, system))
+        if not self.available:
+            raise RuntimeError("No AI model route is available.")
         return f"response:{prompt}"
 
 
