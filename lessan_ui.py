@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
     QTextEdit, QVBoxLayout, QWidget,
 )
 from config.runtime_overrides import install_genai_overrides
+from config.credential_store import load_config as load_secure_config, save_config as save_secure_config
 
 install_genai_overrides()
 
@@ -44,18 +45,12 @@ def _apply_voice_environment(data: dict) -> None:
     os.environ["LESSAN_GEMINI_VOICE_ENABLED"] = "1" if voice.get("enabled", True) else "0"
 
 def load_config() -> dict:
-    data = json.loads(json.dumps(DEFAULT_CONFIG))
-    if API_FILE.exists():
-        try:
-            raw = json.loads(API_FILE.read_text("utf-8")); data.update(raw)
-            data["voice"] = {**DEFAULT_CONFIG["voice"], **raw.get("voice", {})}
-        except Exception: pass
-    _apply_voice_environment(data); return data
+    data = load_secure_config(API_FILE, DEFAULT_CONFIG)
+    _apply_voice_environment(data)
+    return data
 
 def save_config(data: dict) -> None:
-    CONFIG_DIR.mkdir(parents=True, exist_ok=True); API_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    try: os.chmod(API_FILE, 0o600)
-    except OSError: pass
+    save_secure_config(API_FILE, data)
     _apply_voice_environment(data)
 
 def discover_models(kind: str, base_url: str, api_key: str) -> list[dict]:
