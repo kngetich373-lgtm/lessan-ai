@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 from pathlib import Path
 
 import requests
@@ -114,6 +115,7 @@ class SettingsDialog(QDialog):
 
 class MainWindow(QMainWindow):
     user_input_submitted=pyqtSignal(str,str); mute_toggled=pyqtSignal(bool)
+    confirmation_requested=pyqtSignal(str,str,object)
     def __init__(self,face_path:str="face.png"): super().__init__();self.setWindowTitle("Lessan AI");self.resize(1280,820);self.setMinimumSize(980,640);self.config=load_config();self._build_ui()
     def _build_ui(self):
         self.setStyleSheet("""QMainWindow,QWidget{background:#0a0f1d;color:#edf2ff;}QFrame#sidebar,QFrame#inspector{background:#0f1728;border:1px solid #1f2d49;border-radius:12px;}QLabel#brand{font-size:20px;font-weight:700;}QLabel#section{color:#8794ae;font-size:11px;font-weight:600;}QLabel#status{color:#8fe0bd;}QPushButton{background:#17223a;border:1px solid #2a3a5c;border-radius:8px;padding:9px 12px;}QPushButton:hover{border-color:#7285ff;background:#1c2a48;}QPushButton#primary{background:#5b5bd6;border-color:#7788ff;font-weight:700;}QLineEdit{background:#111b30;border:1px solid #2b3b5f;border-radius:10px;padding:11px;}QTextEdit{background:#0b1426;border:1px solid #1f2d49;border-radius:10px;padding:10px;}QComboBox{background:#111b30;border:1px solid #2b3b5f;border-radius:8px;padding:8px;}""")
@@ -121,7 +123,7 @@ class MainWindow(QMainWindow):
         side=QFrame(objectName="sidebar");side.setFixedWidth(210);sv=QVBoxLayout(side);sv.addWidget(QLabel("LESSAN AI",objectName="brand"));sv.addWidget(QLabel("CONTROL CENTER",objectName="section"));self.home_btn=QPushButton("⌂  Home");self.models_btn=QPushButton("◈  Models");self.settings_btn=QPushButton("⚙  Settings");self.help_btn=QPushButton("?  Help");[sv.addWidget(x) for x in (self.home_btn,self.models_btn,self.settings_btn,self.help_btn)];sv.addSpacing(12);sv.addWidget(QLabel("SYSTEM",objectName="section"));self.status_label=QLabel("●  Ready",objectName="status");sv.addWidget(self.status_label);self.provider_label=QLabel("0 providers");self.model_label=QLabel("0 models");self.voice_label=QLabel("Gemini voice: ready");[sv.addWidget(x) for x in (self.provider_label,self.model_label,self.voice_label)];sv.addStretch();self.clear_btn=QPushButton("Clear conversation");sv.addWidget(self.clear_btn);root.addWidget(side)
         center=QFrame();cv=QVBoxLayout(center);hdr=QHBoxLayout();t=QLabel("Assistant");t.setStyleSheet("font-size:18px;font-weight:700;");hdr.addWidget(t);hdr.addStretch();self.model_combo=QComboBox();self.model_combo.setMinimumWidth(260);hdr.addWidget(QLabel("Model"));hdr.addWidget(self.model_combo);cv.addLayout(hdr);self.chat=QTextEdit();self.chat.setReadOnly(True);self.chat.setPlaceholderText("Conversation will appear here.");cv.addWidget(self.chat,1);row=QHBoxLayout();self.attach_btn=QPushButton("Attach");self.input_field=QLineEdit();self.input_field.setPlaceholderText("Message Lessan…");self.mic_btn=QPushButton("🎙 Voice");self.send_btn=QPushButton("Send");self.send_btn.setObjectName("primary");row.addWidget(self.attach_btn);row.addWidget(self.input_field,1);row.addWidget(self.mic_btn);row.addWidget(self.send_btn);cv.addLayout(row);self.file_label=QLabel("No file attached");self.file_label.setStyleSheet("color:#7f8ba6;");cv.addWidget(self.file_label);root.addWidget(center,1)
         insp=QFrame(objectName="inspector");insp.setFixedWidth(220);iv=QVBoxLayout(insp);iv.addWidget(QLabel("CURRENT SESSION",objectName="section"));self.session_status=QLabel("Listening");self.session_status.setStyleSheet("font-size:18px;font-weight:700;");iv.addWidget(self.session_status);iv.addSpacing(10);iv.addWidget(QLabel("Provider"));self.active_provider=QLabel("—");iv.addWidget(self.active_provider);iv.addWidget(QLabel("Voice"));self.active_voice=QLabel("Gemini / Kore");iv.addWidget(self.active_voice);iv.addSpacing(16);iv.addWidget(QLabel("USABILITY",objectName="section"));[iv.addWidget(QLabel(x)) for x in ("✓ Clear labels and visible state","✓ Consistent button actions","✓ User-controlled conversation","✓ Helpful errors and recovery","✓ Progressive disclosure")];iv.addStretch();root.addWidget(insp)
-        self.send_btn.clicked.connect(self._submit);self.input_field.returnPressed.connect(self._submit);self.mic_btn.setCheckable(True);self.mic_btn.toggled.connect(self._on_mic_toggled);self.attach_btn.clicked.connect(self._attach);self.clear_btn.clicked.connect(self.chat.clear);self.settings_btn.clicked.connect(self.open_settings);self.models_btn.clicked.connect(self.open_settings);self.help_btn.clicked.connect(self._show_help);QShortcut(QKeySequence("Ctrl+,"),self).activated.connect(self.open_settings);self.current_file=None;self._refresh_model_combo()
+        self.confirmation_requested.connect(self._show_action_confirmation);self.send_btn.clicked.connect(self._submit);self.input_field.returnPressed.connect(self._submit);self.mic_btn.setCheckable(True);self.mic_btn.toggled.connect(self._on_mic_toggled);self.attach_btn.clicked.connect(self._attach);self.clear_btn.clicked.connect(self.chat.clear);self.settings_btn.clicked.connect(self.open_settings);self.models_btn.clicked.connect(self.open_settings);self.help_btn.clicked.connect(self._show_help);QShortcut(QKeySequence("Ctrl+,"),self).activated.connect(self.open_settings);self.current_file=None;self._refresh_model_combo()
     def _refresh_model_combo(self):
         self.config=load_config();self.model_combo.clear();models=self.config.get("models",[])
         for m in models:self.model_combo.addItem(f"{m.get('provider')} · {m.get('name') or m.get('id')}",m.get('id'))
@@ -137,6 +139,10 @@ class MainWindow(QMainWindow):
             self.user_input_submitted.emit(text,file or "");self.input_field.clear();self.current_file=None;self.file_label.setText("No file attached")
     def _on_mic_toggled(self,checked):self.mic_btn.setText("🔇 Stop voice" if checked else "🎙 Voice");self.mute_toggled.emit(not checked)
     def _show_help(self):QMessageBox.information(self,"Lessan Help","Enter sends. Attach adds a file. Voice toggles the microphone. Settings configures providers, imports models, and selects Gemini Live voice. Ctrl+, opens Settings.")
+    def _show_action_confirmation(self,title,message,completion):
+        answer=QMessageBox.question(self,title,message,QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)
+        completion["approved"]=answer==QMessageBox.StandardButton.Yes
+        completion["event"].set()
     def set_state(self,state):self.session_status.setText(state.title());self.status_label.setText(f"●  {state.title()}")
     def write_log(self,message):self.chat.append(message)
     def append_stream_chunk(self,chunk):self.chat.moveCursor(self.chat.textCursor().MoveOperation.End);self.chat.insertPlainText(chunk);self.chat.ensureCursorVisible()
@@ -150,6 +156,11 @@ class LessanUI:
     def root(self):return self._window
     def set_state(self,state):self._window.set_state(state)
     def write_log(self,message):self._window.write_log(message)
+    def confirm_action(self,title,message,timeout=120):
+        completion={"approved":False,"event":threading.Event()}
+        self._window.confirmation_requested.emit(title,message,completion)
+        if not completion["event"].wait(timeout):return False
+        return bool(completion["approved"])
     def append_stream_chunk(self,chunk):self._window.append_stream_chunk(chunk)
     def wait_for_api_key(self):
         cfg=load_config()
