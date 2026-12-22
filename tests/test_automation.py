@@ -680,11 +680,12 @@ class ActionToolTest(unittest.TestCase):
         # Tools run as 'agent'; MEDIUM file writes therefore need a token.
         result = write_file({"path": str(self.root / "agent.txt"),
                              "content": "x"})
-        self.assertIn("token", result.lower())
+        self.assertIn("explicit user confirmation", result.lower())
+        self.assertIn("cannot approve", result.lower())
 
         result = edit_file({"path": str(self.root / "agent.txt"),
                             "old_text": "x", "new_text": "y"})
-        self.assertIn("token", result.lower())
+        self.assertIn("explicit user confirmation", result.lower())
 
     def test_recent_commands_and_search(self) -> None:
         (self.root / "needle.txt").write_text("unique needle text",
