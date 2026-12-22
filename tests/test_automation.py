@@ -653,6 +653,7 @@ class ActionToolTest(unittest.TestCase):
         self.assertIn("run_command", TOOL_SCHEMAS)
         self.assertIn("create_file", TOOL_SCHEMAS)
         self.assertIn("delete_file", TOOL_SCHEMAS)
+        self.assertNotIn("confirm_operation", {tool.name for tool in automation_tools()})
 
     def test_automation_tools_list(self) -> None:
         tools = automation_tools()
