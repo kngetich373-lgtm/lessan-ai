@@ -16,6 +16,7 @@ import time
 from datetime import datetime, date, timedelta
 from pathlib import Path
 from threading import Lock
+from memory.secure_store import read_json as read_secure_json, write_json as write_secure_json
 
 
 def get_base_dir() -> Path:
@@ -55,7 +56,7 @@ def load_conversations() -> dict:
 
     with _lock:
         try:
-            data = json.loads(CONVERSATIONS_PATH.read_text(encoding="utf-8"))
+            data = read_secure_json(CONVERSATIONS_PATH, _empty_store())
             if isinstance(data, dict) and "sessions" in data:
                 if not isinstance(data.get("sessions"), list):
                     data["sessions"] = []
@@ -87,10 +88,7 @@ def _save(store: dict) -> None:
     store = _prune(store)
     CONVERSATIONS_DIR.mkdir(parents=True, exist_ok=True)
     with _lock:
-        CONVERSATIONS_PATH.write_text(
-            json.dumps(store, indent=2, ensure_ascii=False),
-            encoding="utf-8"
-        )
+        write_secure_json(CONVERSATIONS_PATH, store)
 
 
 def _prune(store: dict) -> dict:
