@@ -51,6 +51,10 @@ def _apply_voice_environment(data: dict) -> None:
 def load_config() -> dict:
     data = load_secure_config(API_FILE, DEFAULT_CONFIG)
     _apply_voice_environment(data)
+    retention_days = data.get("memory_retention_days", 0)
+    if isinstance(retention_days, bool) or not isinstance(retention_days, int) or retention_days < 0:
+        raise ValueError("memory_retention_days must be a non-negative integer.")
+    os.environ["LESSAN_CONVERSATION_RETENTION_DAYS"] = str(retention_days)
     return data
 
 def save_config(data: dict) -> None:
