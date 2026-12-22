@@ -79,7 +79,45 @@ class SettingsDialog(QDialog):
         self.provider_list=QListWidget(); pv.addWidget(QLabel("Connected providers")); pv.addWidget(self.provider_list,1); self.model_list=QListWidget(); pv.addWidget(QLabel("Imported models")); pv.addWidget(self.model_list,2); self.add_provider_btn.clicked.connect(self._save_provider); self.remove_provider_btn.clicked.connect(self._remove_provider); self.discover_btn.clicked.connect(self._discover_models); self.provider_list.itemClicked.connect(self._select_provider); tabs.addTab(tab,"Providers & Models")
         voice=QWidget(); vv=QVBoxLayout(voice); vf=QFormLayout(); self.voice_enabled=QCheckBox("Use Gemini Live voice"); self.voice_enabled.setChecked(bool(self.config["voice"].get("enabled",True))); self.voice_model=QLineEdit(self.config["voice"].get("model",DEFAULT_CONFIG["voice"]["model"])); self.voice_name=QComboBox(); self.voice_name.addItems(GEMINI_VOICES); self.voice_name.setCurrentText(self.config["voice"].get("voice","Kore")); vf.addRow("Voice",self.voice_enabled); vf.addRow("Live model",self.voice_model); vf.addRow("Voice name",self.voice_name); vv.addLayout(vf); note=QLabel("Gemini Live provides bidirectional audio with native audio output. The selected model must support Live API audio."); note.setWordWrap(True); note.setObjectName("muted"); vv.addWidget(note); test=QPushButton("Save voice configuration"); test.setObjectName("primary"); test.clicked.connect(self._save_all); vv.addWidget(test); vv.addStretch(); tabs.addTab(voice,"Voice")
         use=QWidget(); uv=QVBoxLayout(use); info=QLabel("This redesign applies Nielsen's 10 heuristics: visible status, familiar language, user control, consistency, error prevention, recognition over recall, flexibility, minimalist presentation, recovery, and help."); info.setWordWrap(True); uv.addWidget(info); reset=QPushButton("Reset settings to defaults"); reset.clicked.connect(self._reset); uv.addWidget(reset); uv.addStretch(); tabs.addTab(use,"Usability")
+        memory=QWidget(); mv=QVBoxLayout(memory); mv.addWidget(QLabel("Memory retention")); retention_row=QHBoxLayout(); self.memory_retention=QComboBox(); self.memory_retention.addItem("Unlimited (keep until deleted)",0); self.memory_retention.addItem("30 days",30); self.memory_retention.addItem("90 days",90); self.memory_retention.addItem("180 days",180); self.memory_retention.addItem("365 days",365); self.memory_retention.setCurrentIndex(max(0,self.memory_retention.findData(int(self.config.get("memory_retention_days",0) or 0)))); retention_row.addWidget(self.memory_retention,1); save_retention=QPushButton("Save retention"); save_retention.clicked.connect(self._save_memory_retention); retention_row.addWidget(save_retention); mv.addLayout(retention_row)
+        privacy_note=QLabel("Retention applies to conversation history. The current live session is preserved. Deletion is permanent for the selected memory store; the encryption key is retained so other encrypted data remains readable."); privacy_note.setWordWrap(True); privacy_note.setObjectName("muted"); mv.addWidget(privacy_note)
+        clear_long=QPushButton("Clear long-term memory"); clear_long.clicked.connect(lambda:self._clear_memory_store("long")); mv.addWidget(clear_long)
+        clear_history=QPushButton("Clear conversation history"); clear_history.clicked.connect(lambda:self._clear_memory_store("history")); mv.addWidget(clear_history)
+        clear_all=QPushButton("Clear all memory"); clear_all.clicked.connect(lambda:self._clear_memory_store("all")); mv.addWidget(clear_all); mv.addStretch(); tabs.addTab(memory,"Memory")
         footer=QDialogButtonBox(QDialogButtonBox.StandardButton.Save|QDialogButtonBox.StandardButton.Cancel); footer.accepted.connect(self._save_all); footer.rejected.connect(self.reject); root.addWidget(footer); self._refresh_lists(); self._preset_changed(self.provider_name.currentText())
+    def _save_memory_retention(self):
+        from memory.data_controls import set_conversation_retention
+        days = int(self.memory_retention.currentData() or 0)
+        try:
+            self.config["memory_retention_days"] = days
+            save_config(self.config)
+            set_conversation_retention(days)
+            QMessageBox.information(self, "Memory retention", "Conversation retention has been saved and applied.")
+        except Exception as exc:
+            QMessageBox.critical(self, "Memory retention error", str(exc))
+
+    def _clear_memory_store(self, scope):
+        labels = {"long": "long-term memory", "history": "conversation history", "all": "all stored memory"}
+        answer = QMessageBox.question(
+            self, "Confirm permanent deletion",
+            f"Permanently clear {labels[scope]}? This cannot be undone.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            from memory import data_controls
+            if scope == "long":
+                data_controls.clear_long_term_memory()
+            elif scope == "history":
+                data_controls.clear_conversation_history()
+            else:
+                data_controls.clear_all_memory()
+            QMessageBox.information(self, "Memory cleared", f"{labels[scope].capitalize()} was cleared.")
+        except Exception as exc:
+            QMessageBox.critical(self, "Memory deletion error", str(exc))
+
     def _style(self): return """QDialog,QWidget{background:#0b1020;color:#e7ecff;}QTabWidget::pane{border:1px solid #24304d;border-radius:10px;}QTabBar::tab{padding:10px 16px;color:#9aa8c7;}QTabBar::tab:selected{color:#fff;border-bottom:2px solid #7c8cff;}QLineEdit,QComboBox,QListWidget{background:#111a2e;border:1px solid #2b3a5d;border-radius:8px;padding:8px;color:#eef2ff;}QPushButton{background:#18233d;border:1px solid #33466e;border-radius:8px;padding:9px 14px;color:#eaf0ff;}QPushButton:hover{border-color:#7c8cff;background:#202e4e;}QPushButton#primary{background:#5b5bd6;border-color:#7c8cff;font-weight:600;}QLabel#title{font-size:22px;font-weight:700;}QLabel#muted{color:#8f9bb6;}"""
     def _preset_changed(self,name): self.base_url.setText(PROVIDER_PRESETS[name][1])
     def _save_provider(self):
