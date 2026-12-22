@@ -55,7 +55,6 @@ TOOL_SCHEMAS: Dict[str, Dict[str, Any]] = {
                 "cwd": {"type": "string", "description": "Working directory (inside the workspace)."},
                 "timeout": {"type": "number", "description": "Timeout in seconds."},
                 "shell": {"type": "boolean", "description": "Run through a shell (needs confirmation)."},
-                "confirm": {"type": "boolean", "description": "Approve with a previously issued token."},
             },
             required=["command"],
         ),
@@ -223,7 +222,7 @@ def run_command(parameters: Optional[Dict[str, Any]] = None, player: Any = None,
             timeout=parameters.get("timeout"),
             shell=bool(parameters.get("shell", False)),
             actor="agent",
-            confirm=bool(parameters.get("confirm", False)),
+            confirm=False,  # AI tool calls can never approve their own operations.
         )
     except ConfirmationRequiredError as exc:
         return _confirmation_message(exc)
@@ -540,7 +539,7 @@ def _confirmation_message(exc) -> str:
     token = getattr(exc, "token", None)
     message = f"⚠️ {exc}"
     if token:
-        message += f"\nApprove with the confirm_operation tool using token: {token}"
+        message += "\nThis operation is pending explicit approval in the application. The assistant cannot approve it."
     return message
 
 
@@ -579,7 +578,6 @@ def automation_tools():
         TOOL_SCAN_WORKSPACE: scan_workspace,
         TOOL_FILE_INFO: file_info,
         TOOL_BATCH_FILE_OPS: batch_file_ops,
-        TOOL_CONFIRM_OPERATION: confirm_operation,
         TOOL_RECENT_COMMANDS: recent_commands,
     }
     tools = []
