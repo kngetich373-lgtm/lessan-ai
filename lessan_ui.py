@@ -83,7 +83,11 @@ class SettingsDialog(QDialog):
     def _style(self): return """QDialog,QWidget{background:#0b1020;color:#e7ecff;}QTabWidget::pane{border:1px solid #24304d;border-radius:10px;}QTabBar::tab{padding:10px 16px;color:#9aa8c7;}QTabBar::tab:selected{color:#fff;border-bottom:2px solid #7c8cff;}QLineEdit,QComboBox,QListWidget{background:#111a2e;border:1px solid #2b3a5d;border-radius:8px;padding:8px;color:#eef2ff;}QPushButton{background:#18233d;border:1px solid #33466e;border-radius:8px;padding:9px 14px;color:#eaf0ff;}QPushButton:hover{border-color:#7c8cff;background:#202e4e;}QPushButton#primary{background:#5b5bd6;border-color:#7c8cff;font-weight:600;}QLabel#title{font-size:22px;font-weight:700;}QLabel#muted{color:#8f9bb6;}"""
     def _preset_changed(self,name): self.base_url.setText(PROVIDER_PRESETS[name][1])
     def _save_provider(self):
-        display=self.provider_name.currentText(); kind,preset=PROVIDER_PRESETS[display]; base=self.base_url.text().strip() or preset; key=self.api_key.text().strip(); self.config["providers"]=[p for p in self.config.get("providers",[]) if p.get("id")!=kind]; self.config["providers"].append({"id":kind,"name":display,"base_url":base,"api_key":key,"enabled":True});
+        display=self.provider_name.currentText(); kind,preset=PROVIDER_PRESETS[display]; base=self.base_url.text().strip() or preset
+        existing=next((p for p in self.config.get("providers",[]) if p.get("id")==kind), {})
+        key=self.api_key.text().strip() or existing.get("api_key", "")
+        self.config["providers"]=[p for p in self.config.get("providers",[]) if p.get("id")!=kind]
+        self.config["providers"].append({"id":kind,"name":display,"base_url":base,"api_key":key,"enabled":True});
         if kind=="gemini" and key:self.config["gemini_api_key"]=key
         if kind=="openrouter" and key:self.config["openrouter_api_key"]=key
         try:
