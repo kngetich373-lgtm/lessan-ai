@@ -14,7 +14,9 @@ try:
     pyautogui.FAILSAFE = True
     pyautogui.PAUSE    = 0.05
     _PYAUTOGUI = True
-except ImportError:
+except Exception:
+    # Desktop automation is optional and may be unavailable in headless CI,
+    # remote sessions, or systems without a display server.
     _PYAUTOGUI = False
 
 try:
