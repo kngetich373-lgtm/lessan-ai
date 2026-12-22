@@ -4,6 +4,7 @@ google-genai
 google-generativeai
 pillow
 requests
+keyring>=25.0,<26
 httpx>=0.27,<1.0
 beautifulsoup4
 duckduckgo-search
