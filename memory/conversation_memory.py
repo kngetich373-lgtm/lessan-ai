@@ -16,7 +16,11 @@ import time
 from datetime import datetime, date, timedelta
 from pathlib import Path
 from threading import Lock
-from memory.secure_store import read_json as read_secure_json, write_json as write_secure_json
+from memory.secure_store import (
+    MemoryStorageError,
+    read_json as read_secure_json,
+    write_json as write_secure_json,
+)
 
 
 def get_base_dir() -> Path:
@@ -79,6 +83,9 @@ def load_conversations() -> dict:
                         data["sessions"] = sessions
                 return data
             return _empty_store()
+        except MemoryStorageError:
+            # Preserve encrypted data when the vault is locked or data is corrupt.
+            raise
         except Exception as e:
             print(f"[ConvMemory] ⚠️ Load error: {e}")
             return _empty_store()
